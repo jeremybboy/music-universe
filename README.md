@@ -1,8 +1,8 @@
 # Music Universe
 
-Explore one original song through three interactive musical worlds in your browser or an offline Mac app.
+Explore one original song through three interactive musical worlds, or analyze a recording and audition its stems in the Mac app.
 
-**[Try Live Demo](https://jeremybboy.github.io/music-universe/)** · [Quick start](#quick-start) · [Song format](docs/muv-format.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+**[Try Live Demo](https://jeremybboy.github.io/music-universe/)** · [What’s new](#whats-new) · [Quick start](#quick-start) · [Song format](docs/muv-format.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
 ![An eight-bar motif passes through an arrangement and reaches both the speakers and the audio visualizer.](docs/assets/repository-overview.svg)
 
@@ -10,7 +10,21 @@ Play **Afterimage**, then move among Intimate (84 BPM), R&B (95 BPM), and Club (
 
 Use **Discover** to see the song’s identity, authored worlds and allowed transitions, and what’s playing now. Playback continues when you switch between Listen and Discover. Use **Open .muv** to explore a local package or [download the bundled Afterimage package](songs/Afterimage.muv) from the repository.
 
-Use [Song Analysis](docs/song-analysis.md) to analyze a recording and audition its stems on Mac, or import a completed report on web and Mac. Use [Strudel Player](docs/strudel-player.md) to edit and play patterns in the app.
+## What’s new
+
+These features joined Music Universe after the portable `.muv` player and Discover.
+
+| Feature | What you can do | Where it runs | Merged |
+| --- | --- | --- | --- |
+| [Song Analysis](docs/song-analysis.md) | Choose a recording, follow analysis progress, and inspect estimates of tempo, key, notes, and timbre. Compare CLAP2’s genre, mood, energy, groove, instrument, and production candidates and audition the excerpts behind them. | Mac with local Audio Analyst | [#4](https://github.com/jeremybboy/music-universe/pull/4) |
+| Recording preview and report import | Preview a local recording in the browser, and import and inspect a completed analysis report. | Web preview · Web and Mac report import | [#4](https://github.com/jeremybboy/music-universe/pull/4) |
+| Stem audition | Play any combination of Demucs drums, bass, accompaniment, and vocals. Switch between the original and your stem mix. | Mac with local Audio Analyst | [#4](https://github.com/jeremybboy/music-universe/pull/4) |
+| [Strudel Player](docs/strudel-player.md) | Edit and audition supported patterns in the app, load the Afterimage Intimate pattern, or open full code in the official Strudel REPL. | Web and Mac. The external REPL opens in a browser. | [#4](https://github.com/jeremybboy/music-universe/pull/4) |
+| Drum separation | Run MDX23C on demand and audition Kick, Snare, Hi-hat, Cymbals, and Percussion remainder. | Mac with local MDX23C setup | [#5](https://github.com/jeremybboy/music-universe/pull/5) |
+| Model activity | See progress and measured runtimes, where available, for Beat This!, Demucs, Basic Pitch, CLAP2, and MDX23C. | Mac | [#6](https://github.com/jeremybboy/music-universe/pull/6) |
+| Waveform mixer | See the actual stem waveforms, seek from a waveform, expand the drum parts, and open optional level sliders. | Mac | [#7](https://github.com/jeremybboy/music-universe/pull/7) |
+
+**Known playback issue** Individual drum parts can start a few audio buffers apart during live audition on Mac. This affects the timing you hear when switching from the combined drums to the individual parts.
 
 ## Quick start
 
