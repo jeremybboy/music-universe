@@ -80,6 +80,18 @@ final class TrackAnalysis {
                 playback.setVolume(Float(min(1, max(0, level))))
             }
             return status()
+        case "waveform":
+            guard let id = output?.lastPathComponent, message["id"] as? String == id,
+                  let stem = message["stem"] as? String else { return NSNull() }
+            publishAudio()
+            guard let waveform = await playback.waveform(for: stem), output?.lastPathComponent == id else { return NSNull() }
+            return ["duration": waveform.duration, "lows": waveform.lows, "highs": waveform.highs] as [String: Any]
+        case "stemLevel":
+            guard let id = output?.lastPathComponent, message["id"] as? String == id,
+                  let stem = message["stem"] as? String, let level = message["level"] as? Double, level.isFinite
+            else { return NSNull() }
+            playback.setStemLevel(Float(min(1, max(0, level))), for: stem)
+            return NSNull()
         case "report":
             guard process?.isRunning != true, !cancelled, let output else { throw fail("The report is being prepared.") }
             let report = output.appendingPathComponent("report.json")
@@ -237,6 +249,7 @@ final class TrackAnalysis {
             "connected": workspace != nil, "running": process?.isRunning == true, "available": playback.available,
             "percent": 0, "stage": "Preparing audio", "usesOriginal": playback.usesOriginal,
             "selected": TrackPlayback.selectableNames.filter { playback.selected.contains($0) },
+            "stemLevels": playback.stemLevels,
             "playing": playback.isPlaying, "position": playback.position, "duration": playback.duration,
         ]
         guard let output, let source, let process else { return data }
