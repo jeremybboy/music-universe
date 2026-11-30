@@ -14,10 +14,10 @@ steps = ("Decode the full track", "Tempo and beats", "Key", "Separate the full t
          "Candidate notes", "Timbre", "Compare the stems", "Describe the song", "Save the report")
 
 
-def progress(step, *, detail=None, error=None):
+def progress(step, *, models=None, error=None):
     status = {"percent": round(step * 100 / len(steps)), "stage": steps[step] if step < len(steps) else "Complete"}
-    if detail:
-        status["stage"] += " · " + detail
+    if models is not None:
+        status["models"] = models
     if error:
         status["error"] = error
     temp = output / "progress.tmp"
@@ -25,8 +25,36 @@ def progress(step, *, detail=None, error=None):
     temp.replace(output / "progress.json")
 
 
-def run():
-    progress(0)
+def checkpoint_status(checkpoint, installed, model=None):
+    status = {"state": "waiting" if installed else "skipped", "model": model or checkpoint.name}
+    if checkpoint.is_file():
+        status["checkpoint_bytes"] = checkpoint.stat().st_size
+    return status
+
+
+def record_model_run(status, evidence, seconds):
+    state = evidence["status"]
+    status["wall_s"] = status.get("wall_s", 0) + seconds
+    status["state"] = "complete" if state == "candidate" else state
+    if "error" in evidence:
+        status["error"] = evidence["error"]
+
+
+def run(models):
+    checkpoints = tools / "checkpoints"
+    model = checkpoints / "clap2-xxs-verified"
+    options = {
+        "beat_this": ("--beat-model", checkpoints / "beat-this-small0.ckpt"),
+        "basic_pitch": ("--pitch-model", tools / "deps/basic_pitch/saved_models/icassp_2022/nmp.onnx"),
+        "demucs": ("--demucs-model", checkpoints / "955717e8-8726e21a.th"),
+    }
+    models.update({name: checkpoint_status(path, path.exists()) for name, (_, path) in options.items()})
+    clap = models["clap2"] = checkpoint_status(model / "open_clip_model.safetensors", model.is_dir(), model.name)
+
+    def advance(step):
+        progress(step, models=models)
+
+    advance(0)
     import audio_analyst as analyst
     import numpy as np
     from scipy.io.wavfile import write
@@ -52,7 +80,7 @@ def run():
 
     save_audio("mix", audio)
     excerpt = audio[:24 * rate]
-    progress(1)
+    advance(1)
 
     # Run the regular analyzer on the excerpt. Reuse full-track separation for that excerpt.
     analyst.features.decode = lambda path, start, duration: excerpt
@@ -66,53 +94,77 @@ def run():
 
     analyst.models.separate = separate_full
     timed = analyst.timed
-    stages = {"key_dsp": 2, "demucs": 3, "basic_pitch": 4, "timbre": 5, "drums_timbre": 6}
+    pitch_audit_stages = {"mix_pitch", "bass_pitch", "other_pitch"}
+    stages = {"beat_this": 1, "key_dsp": 2, "demucs": 3, "basic_pitch": 4, "timbre": 5, "drums_timbre": 6,
+              **dict.fromkeys(pitch_audit_stages, 6)}
 
     def report_stage(measurements, name, operation, optional=False):
+        model_id = "basic_pitch" if name in pitch_audit_stages else name
+        status = models.get(model_id) if name in stages else None
+        if status is not None:
+            status["state"] = "running"
         if name in stages:
-            progress(stages[name])
-        return timed(measurements, name, operation, optional)
+            advance(stages[name])
+        result = timed(measurements, name, operation, optional)
+        if status is not None:
+            record_model_run(status, result[0] if isinstance(result, tuple) else result, measurements[name]["wall_s"])
+            if model_id == "basic_pitch":
+                status["passes"] = status.get("passes", 0) + 1
+                status["failed_passes"] = status.get("failed_passes", 0) + (status["state"] == "failed")
+                status["state"] = "waiting"
+            advance(stages[name])
+        return result
 
     analyst.timed = report_stage
-    checkpoints = tools / "checkpoints"
     sys.argv = [sys.argv[0], "analyze", str(source), "--duration", "24", "--threads", "2"]
-    options = {
-        "--beat-model": checkpoints / "beat-this-small0.ckpt",
-        "--pitch-model": tools / "deps/basic_pitch/saved_models/icassp_2022/nmp.onnx",
-        "--demucs-model": checkpoints / "955717e8-8726e21a.th",
-    }
-    for flag, path in options.items():
-        if path.exists():
+    for name, (flag, path) in options.items():
+        if models[name]["state"] == "waiting":
             sys.argv.extend((flag, str(path)))
     args = analyst.cli()
     args.stem_audit = args.demucs_model is not None
     report = analyst.analyse(args)
-    model = checkpoints / "clap2-xxs-verified"
+    pitch = models["basic_pitch"]
+    if pitch.get("passes"):
+        if pitch["failed_passes"] == pitch["passes"]:
+            pitch["state"] = "failed"
+        elif pitch["failed_passes"]:
+            pitch["state"] = "partial"
+        else:
+            pitch["state"] = "complete"
     if model.is_dir():
-        progress(7)
-        report["song_profile"] = timed(
+        clap["state"] = "running"
+        advance(7)
+
+        def update_clap(processed, total, scored, prompts):
+            clap.update(processed=processed, total=total, scored=scored, prompts=prompts)
+            advance(7)
+
+        profile = timed(
             report["compute"]["stages"], "clap2_song_profile",
-            lambda: describe(audio, rate, model, analyst.models.clap2,
-                             lambda current, total: progress(7, detail=f"Excerpt {current} of {total}")),
+            lambda: describe(audio, rate, model, analyst.models.clap2, update_clap),
             optional=True,
         )
+        report["song_profile"] = profile
+        record_model_run(clap, profile, report["compute"]["stages"]["clap2_song_profile"]["wall_s"])
     else:
+        clap["state"] = "skipped"
         report["song_profile"] = {
             "status": "not_requested",
             "reason": "Install the local CLAP2 checkpoint to describe the song.",
         }
-    progress(8)
+    advance(8)
     (output / "report.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf8")
-    progress(len(steps))
+    advance(len(steps))
 
 
 if __name__ == "__main__":
+    models = {}
     try:
-        run()
+        run(models)
     except Exception as error:
         message = str(error).splitlines()[0] if str(error) else type(error).__name__
         if isinstance(error, ImportError):
             message = "Audio Analyst dependencies are missing from the selected installation."
-        progress(0, error=message)
+        progress(0, models=models, error=message)
         raise

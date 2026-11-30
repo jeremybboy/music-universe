@@ -8,6 +8,8 @@ Choose a supported audio file of up to 512 MiB or 15 minutes. Progress shows the
 
 The description ranks an expandable inventory within each category by average cosine similarity. Open a category to see all its comparisons or play the excerpt with the strongest match for a candidate. The report records every prompt, sampled timestamp, and score. Treat production techniques, moods, and instruments as interpretations of the sound. Confirm them by listening.
 
+On Mac, **Model activity** appears beside the stem controls. It tracks Beat This! for beats and downbeats, Demucs htdemucs for four-stem separation, Spotify Basic Pitch for candidate notes, LAION CLAP2 for the song description, and MDX23C DrumSep for the optional drum split. Each row reports its own state, checkpoint information, and measured timing when available. Basic Pitch can run on multiple inputs, so its time sums the attempted passes. CLAP2 shows the number of excerpts processed and descriptions compared, with low-signal excerpts excluded from scoring. MDX23C shows completed windows and elapsed time while running, then split time, startup time, and peak worker RAM. Baseline tempo, key, and timbre use signal processing.
+
 The web app can preview a browser-decodable recording from a local file and import an existing report. The public static build has no analysis service.
 
 ## Split the drum stem on Mac

@@ -79,17 +79,17 @@ def describe(audio, rate, model, clap2, update):
     prompts = [item["prompt"] for item in inventory]
     intervals = windows(len(audio), rate)
     excerpts = []
-    for index, (start, end) in enumerate(intervals):
-        update(index + 1, len(intervals))
+    update(0, len(intervals), 0, len(prompts))
+    for index, (start, end) in enumerate(intervals, start=1):
         samples = audio[start:end]
-        if abs(samples).max() < 0.001:
-            continue
-        scores = clap2(samples, model, 2, prompts, False)["prompt_similarity"]
-        by_prompt = {item["prompt"]: item["cosine"] for item in scores}
-        excerpts.append({
-            "start_s": round(start / rate, 3), "end_s": round(end / rate, 3),
-            "scores": [round(by_prompt[prompt], 6) for prompt in prompts],
-        })
+        if abs(samples).max() >= 0.001:
+            scores = clap2(samples, model, 2, prompts, False)["prompt_similarity"]
+            by_prompt = {item["prompt"]: item["cosine"] for item in scores}
+            excerpts.append({
+                "start_s": round(start / rate, 3), "end_s": round(end / rate, 3),
+                "scores": [round(by_prompt[prompt], 6) for prompt in prompts],
+            })
+        update(index, len(intervals), len(excerpts), len(prompts))
 
     profile = {
         "status": "candidate" if excerpts else "insufficient_signal",

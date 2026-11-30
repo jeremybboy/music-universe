@@ -5,9 +5,11 @@ import WebKit
 final class TrackAnalysis {
     private let fileManager = FileManager.default
     private let defaultsKey = "AudioAnalystWorkspace"
+    private let drumCheckpoint = "models/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059"
     private let playback = TrackPlayback()
     private var process: Process?
     private var drumProcess: Process?
+    private var drumStartedAt: TimeInterval?
     private var drumCancelled = false
     private var isBusy: Bool { process?.isRunning == true || drumProcess?.isRunning == true }
     private var output: URL?
@@ -150,6 +152,7 @@ final class TrackAnalysis {
         self.output = output
         self.process = process
         drumProcess = nil
+        drumStartedAt = nil
         drumCancelled = false
         source = choice
         cancelled = false
@@ -159,9 +162,8 @@ final class TrackAnalysis {
     private var drumInstallation: URL? {
         guard let workspace else { return nil }
         let local = workspace.appendingPathComponent("work/audio-analyst/mdx-local")
-        let model = "models/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059"
-        guard fileManager.isReadableFile(atPath: local.appendingPathComponent(model + ".ckpt").path),
-              fileManager.isReadableFile(atPath: local.appendingPathComponent(model + ".yaml").path),
+        guard fileManager.isReadableFile(atPath: local.appendingPathComponent(drumCheckpoint + ".ckpt").path),
+              fileManager.isReadableFile(atPath: local.appendingPathComponent(drumCheckpoint + ".yaml").path),
               fileManager.isReadableFile(atPath: local.appendingPathComponent("source/src/mdxnet_infer/inference.py").path)
         else { return nil }
         return local
@@ -190,20 +192,31 @@ final class TrackAnalysis {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
+        drumStartedAt = ProcessInfo.processInfo.systemUptime
         drumCancelled = false
         drumProcess = process
     }
 
     private func drumStatus(_ directory: URL) -> [String: Any] {
         let running = drumProcess?.isRunning == true
+        let installation = drumInstallation
         var result: [String: Any] = [
-            "installed": drumInstallation != nil, "running": running,
+            "installed": installation != nil, "running": running, "cancelled": drumCancelled,
             "ready": playback.hasDrumParts, "percent": 0, "stage": "Preparing drum split",
         ]
+        if let checkpoint = installation?.appendingPathComponent(drumCheckpoint + ".ckpt"),
+           let values = try? checkpoint.resourceValues(forKeys: [.fileSizeKey]) {
+            result["checkpoint_bytes"] = values.fileSize
+        }
+        if running, let drumStartedAt {
+            result["elapsed_s"] = ProcessInfo.processInfo.systemUptime - drumStartedAt
+        }
         let url = directory.appendingPathComponent("drum-split-progress.json")
         if let bytes = try? Data(contentsOf: url),
            let details = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] {
-            for key in ["percent", "stage", "error", "wall_s", "startup_s", "peak_rss_mib"] { result[key] = details[key] }
+            for key in ["percent", "stage", "error", "wall_s", "startup_s", "peak_rss_mib", "processed", "total"] {
+                result[key] = details[key]
+            }
         }
         if drumCancelled && !playback.hasDrumParts {
             result["stage"] = running ? "Cancelling drum split" : "Drum split cancelled"
@@ -230,9 +243,12 @@ final class TrackAnalysis {
         data["id"] = output.lastPathComponent
         data["source"] = source.lastPathComponent
         data["drumSplit"] = drumStatus(output)
+        let modelIDs = ["beat_this", "demucs", "basic_pitch", "clap2"]
+        var models: [String: [String: Any]] = [:]
         if let buffer = try? Data(contentsOf: output.appendingPathComponent("progress.json")),
            let step = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] {
             for key in ["percent", "stage", "error"] { data[key] = step[key] }
+            if let activity = step["models"] as? [String: [String: Any]] { models = activity }
         }
         if cancelled {
             data["stage"] = process.isRunning ? "Cancelling" : "Cancelled"
@@ -243,6 +259,19 @@ final class TrackAnalysis {
                 data["error"] = "Audio Analyst exited before completing the report."
             }
         }
+        for id in modelIDs {
+            var model = models[id] ?? ["state": "waiting"]
+            let state = model["state"] as? String
+            if state == "waiting" || state == "running" {
+                if cancelled {
+                    model["state"] = "cancelled"
+                } else if !process.isRunning {
+                    model["state"] = "interrupted"
+                }
+            }
+            models[id] = model
+        }
+        data["models"] = models
         return data
     }
 
