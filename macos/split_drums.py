@@ -70,8 +70,8 @@ def split(local, root):
 
     model = load_model(local)
     started = time.perf_counter()
-    progress(root, 0, "Separate drum parts with MDX23C")
     ready = root / "drum-parts"
+    processed = 0
     with TemporaryDirectory(prefix=".drum-split-", dir=root) as temporary:
         partial = Path(temporary) / "parts"
         partial.mkdir()
@@ -79,6 +79,9 @@ def split(local, root):
             source = stack.enter_context(sf.SoundFile(root / "drums.wav"))
             if source.samplerate != RATE or source.channels != 2 or len(source) < 1024:
                 raise ValueError("The drum stem must be stereo at 48 kHz.")
+            stride = WINDOW - OVERLAP
+            total = 1 + (max(0, len(source) - WINDOW) + stride - 1) // stride
+            progress(root, 0, "Separating drum parts", processed=processed, total=total)
             outputs = [
                 stack.enter_context(sf.SoundFile(partial / (name + ".wav"), mode="w",
                                                  samplerate=RATE, channels=2, subtype="FLOAT"))
@@ -102,10 +105,13 @@ def split(local, root):
                 # Retain toms and everything the other four estimates leave behind.
                 outputs[-1].write(clip[:count] - block.sum(axis=0))
                 offset += count
-                progress(root, min(99, round(offset * 100 / len(source))), "Separate drum parts with MDX23C")
+                processed += 1
+                progress(root, min(99, round(offset * 100 / len(source))), "Separating drum parts",
+                         processed=processed, total=total)
 
         partial.rename(ready)
-    progress(root, 100, "Drum split complete", wall_s=round(time.perf_counter() - started, 3),
+    progress(root, 100, "Drum split complete", processed=processed, total=total,
+             wall_s=round(time.perf_counter() - started, 3),
              startup_s=round(started - started_loading, 3),
              peak_rss_mib=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024**2, 1))
 

@@ -504,7 +504,37 @@ input[type="range"] { accent-color: var(--accent); cursor: pointer; }
 .music-profile-facets li .destination-action { padding: 0.2rem 0.45rem; white-space: nowrap; }
 
 .track-drum-split { display: grid; gap: 0.55rem; justify-items: start; }
-.track-drum-split .track-progress { width: 100%; }
 .track-drum-split fieldset { margin: 0; padding: 0.55rem 0.7rem 0.65rem; min-width: 0; border: 1px solid #ffffff23; border-radius: 0.5rem; }
 .track-drum-split legend { padding: 0 0.3rem; color: #d8c9e7; font-size: 0.85rem; }
 .track-channels [aria-pressed="mixed"] { border-color: #c996fa; }
+
+.track-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.track-mixer { display: grid; gap: 0.85rem; }
+.model-activity {
+  min-width: 0;
+  border: 1px solid #ab8ad249;
+  border-radius: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  background: #130f1c60;
+}
+.model-activity h3 { margin: 0; font-size: 0.95rem; }
+.model-activity > .model-heading .model-context { color: #cec1db; font-size: 0.8rem; }
+.model-entry { display: grid; gap: 0.28rem; padding-top: 0.6rem; font-size: 0.83rem; }
+.model-entry + .model-entry { margin-top: 0.6rem; border-top: 1px solid #ab8ad233; }
+.model-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.65rem; }
+.model-heading h4 { margin: 0; font-size: 0.9rem; }
+.model-state { color: #dac0ec; font-weight: 650; }
+.model-state[data-running="true"] { color: #b0ecd9; }
+.model-entry p { margin: 0; overflow-wrap: anywhere; }
+.model-entry .model-context, .model-entry .model-metrics { color: #cec1db; }
+.model-metrics { font-variant-numeric: tabular-nums; }
+.model-entry progress { width: 100%; height: 0.5rem; accent-color: #c996fa; }
+.model-error { color: #ffc1ca; }
+@media (max-width: 840px) {
+  .track-session { grid-template-columns: minmax(0, 1fr); }
+}

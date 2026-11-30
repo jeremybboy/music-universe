@@ -1,11 +1,22 @@
 export type DrumPart = 'kick' | 'snare' | 'hihat' | 'cymbals' | 'percussion';
 export type Stem = 'drums' | 'bass' | 'other' | 'vocals' | DrumPart;
 export type Channel = 'mix' | Stem;
+export type AnalysisModelId = 'beat_this' | 'demucs' | 'basic_pitch' | 'clap2';
+export type AnalysisModelStatus = {
+  state: 'waiting' | 'running' | 'complete' | 'partial' | 'skipped' | 'failed' | 'insufficient_signal' | 'cancelled' | 'interrupted';
+  model?: string; checkpoint_bytes?: number; processed?: number; total?: number; scored?: number;
+  prompts?: number; passes?: number; failed_passes?: number; wall_s?: number; error?: string;
+};
+export type DrumSplitStatus = {
+  installed: boolean; running: boolean; ready: boolean; cancelled: boolean; percent: number; stage: string;
+  checkpoint_bytes?: number; processed?: number; total?: number; elapsed_s?: number; wall_s?: number;
+  startup_s?: number; peak_rss_mib?: number; error?: string;
+};
 export type TrackStatus = {
   connected: boolean; source?: string; id?: string; running: boolean; percent: number; stage: string;
   available: Channel[]; usesOriginal: boolean; selected: Stem[]; playing: boolean; position: number; duration: number;
   reportReady?: boolean; error?: string;
-  drumSplit?: { installed: boolean; running: boolean; ready: boolean; percent: number; stage: string; error?: string };
+  models?: Record<AnalysisModelId, AnalysisModelStatus>; drumSplit?: DrumSplitStatus;
 };
 
 type NativeHandler = { postMessage: (request: Record<string, unknown>) => Promise<unknown> };
