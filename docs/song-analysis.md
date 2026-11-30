@@ -10,6 +10,8 @@ The description ranks an expandable inventory within each category by average co
 
 On Mac, **Model activity** appears beside the stem controls. It tracks Beat This! for beats and downbeats, Demucs htdemucs for four-stem separation, Spotify Basic Pitch for candidate notes, LAION CLAP2 for the song description, and MDX23C DrumSep for the optional drum split. Each row reports its own state, checkpoint information, and measured timing when available. Basic Pitch can run on multiple inputs, so its time sums the attempted passes. CLAP2 shows the number of excerpts processed and descriptions compared, with low-signal excerpts excluded from scoring. MDX23C shows completed windows and elapsed time while running, then split time, startup time, and peak worker RAM. Baseline tempo, key, and timbre use signal processing.
 
+The four stem rows show waveform peaks read from the same local WAVs used for playback. Click a waveform or use the recording position slider to seek every stem together. Each waveform scales to its own peaks for readability. Expand **Drum parts** when the split is ready, or show **Levels** to adjust the current stem mix. The Drums level also applies to its expanded parts, and levels reset when you choose a new recording.
+
 The web app can preview a browser-decodable recording from a local file and import an existing report. The public static build has no analysis service.
 
 ## Split the drum stem on Mac

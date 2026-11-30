@@ -7,13 +7,16 @@ final class TrackPlayback {
     static let selectableNames = stemNames + drumParts
     private let names = ["mix"] + TrackPlayback.selectableNames
     private let engine: AVAudioEngine
+    private let waveformReader = StemWaveformReader()
     private var players: [String: AVAudioPlayerNode] = [:]
     private var files: [String: AVAudioFile] = [:]
+    private var waveformTasks: [String: Task<StemWaveform?, Never>] = [:]
     private var scheduled = Set<String>()
     private var playhead = 0.0
     private var startTime: UInt64?
     private(set) var usesOriginal = true
     private(set) var selected = Set<String>()
+    private(set) var stemLevels: [String: Float] = [:]
 
     init(engine: AVAudioEngine = AVAudioEngine()) {
         self.engine = engine
@@ -50,6 +53,20 @@ final class TrackPlayback {
 
     func setVolume(_ level: Float) {
         engine.mainMixerNode.outputVolume = level
+    }
+
+    func setStemLevel(_ level: Float, for name: String) {
+        guard Self.selectableNames.contains(name), files[name] != nil else { return }
+        stemLevels[name] = level
+        updateGains()
+    }
+
+    func waveform(for name: String) async -> StemWaveform? {
+        guard Self.selectableNames.contains(name), let url = files[name]?.url else { return nil }
+        if let task = waveformTasks[name] { return await task.value }
+        let task = Task(priority: .utility) { [waveformReader] in await waveformReader.read(url) }
+        waveformTasks[name] = task
+        return await task.value
     }
 
     func selectOriginal() {
@@ -110,6 +127,9 @@ final class TrackPlayback {
         stopPlayers()
         engine.stop()
         files.removeAll()
+        for task in waveformTasks.values { task.cancel() }
+        waveformTasks.removeAll()
+        stemLevels.removeAll()
         playhead = 0
         usesOriginal = true
         selected.removeAll()
@@ -141,7 +161,12 @@ final class TrackPlayback {
 
     private func updateGains() {
         for (name, player) in players {
-            player.volume = (usesOriginal ? name == "mix" : selected.contains(name)) ? 1 : 0
+            if usesOriginal {
+                player.volume = name == "mix" ? 1 : 0
+            } else {
+                let drumGroupLevel = Self.drumParts.contains(name) ? stemLevels["drums", default: 1] : 1
+                player.volume = selected.contains(name) ? stemLevels[name, default: 1] * drumGroupLevel : 0
+            }
         }
     }
 }

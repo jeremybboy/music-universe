@@ -1,6 +1,7 @@
 export type DrumPart = 'kick' | 'snare' | 'hihat' | 'cymbals' | 'percussion';
 export type Stem = 'drums' | 'bass' | 'other' | 'vocals' | DrumPart;
 export type Channel = 'mix' | Stem;
+export type StemWaveform = { duration: number; lows: number[]; highs: number[] };
 export type AnalysisModelId = 'beat_this' | 'demucs' | 'basic_pitch' | 'clap2';
 export type AnalysisModelStatus = {
   state: 'waiting' | 'running' | 'complete' | 'partial' | 'skipped' | 'failed' | 'insufficient_signal' | 'cancelled' | 'interrupted';
@@ -17,6 +18,7 @@ export type TrackStatus = {
   available: Channel[]; usesOriginal: boolean; selected: Stem[]; playing: boolean; position: number; duration: number;
   reportReady?: boolean; error?: string;
   models?: Record<AnalysisModelId, AnalysisModelStatus>; drumSplit?: DrumSplitStatus;
+  stemLevels: Partial<Record<Stem, number>>;
 };
 
 type NativeHandler = { postMessage: (request: Record<string, unknown>) => Promise<unknown> };
